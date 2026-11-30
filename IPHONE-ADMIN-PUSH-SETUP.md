@@ -23,21 +23,18 @@ node .\scripts\generate-vapid-keys.mjs
 ## 3. Supabase CLI 연결
 
 ```powershell
-npm install supabase --save-dev
-npx supabase init
-npx supabase login
-npx supabase link --project-ref lnbqbtoqcajqwhupkvid
+npx.cmd supabase@latest login
 ```
 
-`npx` 방식의 Supabase CLI는 Node.js 20 이상이 필요합니다.
+`npx.cmd` 방식의 Supabase CLI는 Node.js 20 이상이 필요합니다. PowerShell에서 `npx.ps1` 실행 정책 오류가 발생하지 않도록 이 문서에서는 `npx.cmd`를 사용합니다.
 
 ## 4. 비밀값 등록과 Edge Function 배포
 
 아래 따옴표 안에 2단계에서 생성된 실제 값을 넣습니다.
 
 ```powershell
-npx supabase secrets set VAPID_PUBLIC_KEY="실제_PUBLIC_KEY" VAPID_PRIVATE_KEY="실제_PRIVATE_KEY" CRON_SECRET="실제_CRON_SECRET" VAPID_SUBJECT="mailto:gilsu8213@cau.ac.kr"
-npx supabase functions deploy admin-push --no-verify-jwt
+npx.cmd supabase@latest secrets set VAPID_PUBLIC_KEY="실제_PUBLIC_KEY" VAPID_PRIVATE_KEY="실제_PRIVATE_KEY" CRON_SECRET="실제_CRON_SECRET" VAPID_SUBJECT="mailto:gilsu8213@cau.ac.kr" --remote=lnbqbtoqcajqwhupkvid
+npx.cmd supabase@latest functions deploy admin-push --remote=lnbqbtoqcajqwhupkvid --no-verify-jwt --use-api
 ```
 
 `--no-verify-jwt`를 사용하더라도 함수 내부에서 관리자 로그인과 Cron 비밀값을 다시 검사합니다.
@@ -46,11 +43,34 @@ npx supabase functions deploy admin-push --no-verify-jwt
 
 ## 5. 자동 알림 작업 등록
 
-`supabase-admin-push-cron.sql`을 열어 `YOUR_CRON_SECRET`을 2단계에서 생성한 실제 `CRON_SECRET`으로 교체합니다.
+`supabase-admin-push-cron.sql`을 열어 `YOUR_CRON_SECRET` 한 곳을 2단계에서 생성하고 Edge Function 비밀값으로 등록한 실제 `CRON_SECRET`과 **완전히 같은 값**으로 교체합니다.
 
 교체한 SQL은 Supabase SQL Editor에서만 실행하고, 실제 비밀값이 들어간 파일은 GitHub에 올리지 않습니다.
 
-실행 결과에 `admin-push-every-minute` 작업이 표시되면 정상입니다.
+이 파일은 기존 `admin-push-every-minute` 작업을 지운 뒤 1분 주기로 다시 만들고, 즉시 한 번 시험 호출합니다. 실행 결과에 아래 값이 표시되어야 합니다.
+
+- `jobname`: `admin-push-every-minute`
+- `schedule`: `* * * * *`
+- `active`: `true`
+
+SQL 실행 약 10초 뒤 새 SQL 창에서 `supabase-admin-push-cron-check.sql`을 전체 실행합니다.
+
+- 첫 번째 결과에 위 작업이 한 줄 표시되어야 합니다.
+- 두 번째 결과의 최근 `status`가 `succeeded`여야 합니다.
+- 세 번째 결과의 최근 `status_code`가 `200`이고 `content`에 `"success":true`가 있어야 합니다.
+- `401` 또는 `예약 알림 작업 권한이 없습니다`가 나오면 Edge Function의 `CRON_SECRET`과 Cron SQL에 입력한 값이 서로 다른 것입니다.
+
+시험 알림은 브라우저에서 직접 Edge Function을 호출하므로, 시험 알림이 오더라도 이 Cron 작업이 없거나 비밀값이 다르면 오전 9시·예약 10분 전 자동 알림은 오지 않습니다.
+
+기존 `CRON_SECRET` 원문을 잊었다면 다음 명령으로 새 값만 생성합니다. VAPID 키는 바꾸지 않으므로 기존 기기 구독이 유지됩니다.
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+npx.cmd supabase@latest secrets set CRON_SECRET="방금_생성한_값" --remote=lnbqbtoqcajqwhupkvid
+npx.cmd supabase@latest functions deploy admin-push --remote=lnbqbtoqcajqwhupkvid --no-verify-jwt --use-api
+```
+
+방금 생성한 같은 값을 Cron SQL의 `YOUR_CRON_SECRET`에도 입력해야 합니다.
 
 ## 6. 사이트 배포
 
@@ -70,6 +90,8 @@ npx supabase functions deploy admin-push --no-verify-jwt
 - 다른 관리자 아이폰도 각 기기에서 한 번씩 알림을 켜야 합니다.
 - 관리자 권한이 취소된 계정에는 더 이상 알림을 보내지 않습니다.
 - iOS 푸시는 네트워크와 절전 상태에 따라 수 초 정도 늦을 수 있습니다.
+- 오전 9시 알림은 중복 방지 기록을 사용하므로 같은 날짜에는 기기별로 한 번만 전송됩니다.
+- Cron이 09:00에 잠시 지연되더라도 9시 안에 복구되면 당일 예약 현황을 한 번 전송합니다.
 
 ## 8. PC 알림 등록
 

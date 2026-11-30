@@ -810,6 +810,7 @@ input[type="file"]::file-selector-button {
 .calendar-day:disabled,
 .calendar-day.weekend,
 .calendar-day.holiday,
+.calendar-day.before-closure,
 .calendar-day.post-holiday,
 .calendar-day.outside-range {
   border-color: transparent;

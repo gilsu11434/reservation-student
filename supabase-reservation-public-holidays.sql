@@ -1,4 +1,4 @@
--- 창의융합프로젝트실 예약: 주말 및 대한민국 공휴일 예약 차단
+-- 창의융합프로젝트실 예약: 주말·대한민국 공휴일·그 전날 예약 차단
 -- Supabase SQL Editor에서 이 파일 전체를 한 번 실행하세요.
 
 begin;
@@ -150,6 +150,8 @@ declare
   v_today_is_holiday boolean;
   v_post_holiday_date date;
   v_next_date_is_holiday boolean;
+  v_following_date date;
+  v_following_holiday_name text;
 begin
   v_reservation_date := (new.start_at at time zone 'Asia/Seoul')::date;
   v_today := (current_timestamp at time zone 'Asia/Seoul')::date;
@@ -202,6 +204,27 @@ begin
 
   if v_holiday_name is not null then
     raise exception '% 공휴일에는 예약할 수 없습니다.', v_holiday_name
+      using errcode = '23514';
+  end if;
+
+  v_following_date := v_reservation_date + 1;
+
+  if extract(isodow from v_following_date) in (6, 7) then
+    raise exception '주말 전날에는 예약할 수 없습니다.'
+      using errcode = '23514';
+  end if;
+
+  select holiday_name
+    into v_following_holiday_name
+  from public.get_reservation_holidays(
+    v_following_date,
+    v_following_date
+  )
+  limit 1;
+
+  if v_following_holiday_name is not null then
+    raise exception '% 공휴일 전날에는 예약할 수 없습니다.',
+      v_following_holiday_name
       using errcode = '23514';
   end if;
 

@@ -631,6 +631,21 @@ function isClosedDate(dateValue) {
   );
 }
 
+function getFollowingClosureLabel(dateValue) {
+  const nextDateValue = addDaysToDateValue(dateValue, 1);
+  const holidayName = reservationHolidays.get(nextDateValue) ?? "";
+
+  if (isWeekendDate(nextDateValue)) {
+    return "주말";
+  }
+
+  if (holidayName) {
+    return `${holidayName} 공휴일`;
+  }
+
+  return "";
+}
+
 function calculatePostHolidayBlockedDate() {
   const today = getSeoulDateValue();
 
@@ -662,6 +677,15 @@ function getDateRestriction(dateValue) {
     return {
       blocked: true,
       label: `${holidayName} 공휴일 이용 불가`
+    };
+  }
+
+  const followingClosureLabel = getFollowingClosureLabel(dateValue);
+
+  if (followingClosureLabel) {
+    return {
+      blocked: true,
+      label: `${followingClosureLabel} 전날 예약 불가`
     };
   }
 
@@ -1065,11 +1089,14 @@ function renderReservationCalendar() {
       date < calendarMinimumDate || date > calendarMaximumDate;
     const holidayName = reservationHolidays.get(dateValue) ?? "";
     const holiday = Boolean(holidayName);
+    const followingClosureLabel = getFollowingClosureLabel(dateValue);
+    const beforeClosure = Boolean(followingClosureLabel);
     const postHoliday = dateValue === postHolidayBlockedDate;
     const disabled =
       weekend ||
       outsideRange ||
       holiday ||
+      beforeClosure ||
       postHoliday ||
       !reservationHolidaysLoaded;
     const button = document.createElement("button");
@@ -1085,6 +1112,8 @@ function renderReservationCalendar() {
       "aria-label",
       holiday
         ? `${dateValue} ${holidayName}, 공휴일 선택 불가`
+        : beforeClosure
+          ? `${dateValue} ${followingClosureLabel} 전날, 선택 불가`
         : postHoliday
           ? `${dateValue} 연휴 직후 첫 운영일, 선택 불가`
         : disabled
@@ -1095,6 +1124,11 @@ function renderReservationCalendar() {
     if (holiday) {
       button.classList.add("holiday");
       button.title = `${holidayName} (공휴일)`;
+    }
+
+    if (beforeClosure) {
+      button.classList.add("before-closure");
+      button.title = `${followingClosureLabel} 전날이므로 예약할 수 없습니다.`;
     }
 
     if (postHoliday) {
@@ -1437,6 +1471,16 @@ reservationForm.addEventListener("submit", async (event) => {
       showReservationFieldError(
         calendarToggle,
         `${selectedHolidayName} 공휴일에는 예약할 수 없습니다.`
+      );
+      return;
+    }
+
+    const followingClosureLabel = getFollowingClosureLabel(date);
+
+    if (followingClosureLabel) {
+      showReservationFieldError(
+        calendarToggle,
+        `${followingClosureLabel} 전날에는 예약할 수 없습니다.`
       );
       return;
     }

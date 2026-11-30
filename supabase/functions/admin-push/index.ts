@@ -308,15 +308,29 @@ async function runScheduledPushes() {
   const subscriptions = await getApprovedAdminSubscriptions();
 
   if (subscriptions.length === 0) {
-    return { sent: 0, message: "활성화된 관리자 아이폰이 없습니다." };
+    return {
+      success: true,
+      subscriptions: 0,
+      seoulTime: `${seoul.dateKey} ${String(seoul.hour).padStart(2, "0")}:${String(seoul.minute).padStart(2, "0")}`,
+      message: "활성화된 관리자 알림 기기가 없습니다."
+    };
   }
 
-  if (seoul.hour === 9 && seoul.minute < 5) {
+  // 정상 실행 시 09:00 첫 호출에서 전송됩니다. Cron이 잠시 지연되어도
+  // 9시 안에는 누락되지 않으며 sendOnce가 같은 날 중복 전송을 막습니다.
+  const dailySummaryDue = seoul.hour === 9;
+
+  if (dailySummaryDue) {
     await sendDailySummary(subscriptions, seoul.dateKey);
   }
 
   await sendTenMinuteReminders(subscriptions, now);
-  return { sent: subscriptions.length };
+  return {
+    success: true,
+    subscriptions: subscriptions.length,
+    dailySummaryDue,
+    seoulTime: `${seoul.dateKey} ${String(seoul.hour).padStart(2, "0")}:${String(seoul.minute).padStart(2, "0")}`
+  };
 }
 
 Deno.serve(async (request) => {
