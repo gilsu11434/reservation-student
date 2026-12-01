@@ -313,6 +313,10 @@ function getSavedParticipantValues() {
 }
 
 function selectHeadcount(count) {
+  if (!Number.isInteger(count) || count < 2 || count > 10) {
+    return;
+  }
+
   const savedValues = getSavedParticipantValues();
 
   headcountInput.value = String(count);
@@ -431,9 +435,9 @@ function updatePrimaryParticipant() {
 function collectParticipants() {
   const headcount = Number(headcountInput.value);
 
-  if (!headcount) {
+  if (!Number.isInteger(headcount) || headcount < 2 || headcount > 10) {
     throw createReservationValidationError(
-      "사용 인원을 선택해 주세요.",
+      "예약은 최소 2명 이상이어야 합니다. 예약자를 포함한 전체 사용 인원을 선택해 주세요.",
       headcountButtons[0]
     );
   }

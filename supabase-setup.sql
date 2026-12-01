@@ -576,8 +576,8 @@ begin
       using errcode = '22023';
   end if;
 
-  if p_headcount is null or p_headcount < 1 or p_headcount > 10 then
-    raise exception '사용 인원은 1명부터 10명까지 선택할 수 있습니다.'
+  if p_headcount is null or p_headcount < 2 or p_headcount > 10 then
+    raise exception '일반 예약은 최소 2명부터 최대 10명까지 선택할 수 있습니다.'
       using errcode = '22023';
   end if;
 

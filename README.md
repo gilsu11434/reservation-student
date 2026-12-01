@@ -15,6 +15,7 @@
 - `supabase-reservation-approval-workflow.sql`: 예약·이용확인서 관리자 승인 흐름
 - `supabase-certificate-review.sql`: 수료증 경로 저장과 관리자 승인·반려
 - `supabase-reservation-public-holidays.sql`: 주말·공휴일·그 전날 및 연휴 직후 첫 운영일 예약 차단
+- `supabase-minimum-two-participants.sql`: 일반 시간제 예약 최소 인원 2명 적용
 - `supabase-admin-time-blocks.sql`: 관리자 전용 예약 제한 시간 관리
 - `supabase-admin-push-notifications.sql`: 관리자 아이폰 알림 구독 저장과 권한 설정
 - `supabase/functions/admin-push`: 아이폰·PC에 오전 9시 예약 현황과 예약 10분 전 푸시 전송
@@ -42,8 +43,9 @@
 15. 주말·공휴일·그 전날 및 주말·공휴일에 신청할 때 연휴 직후 첫 운영일 예약을 차단하려면 `supabase-reservation-public-holidays.sql` 전체를 한 번 실행합니다. 기존 사이트에 전날 제한만 추가할 때는 `supabase-weekend-holiday-eve-block.sql`만 실행합니다.
 16. 관리자가 특정 시간을 예약 불가로 지정하려면 `supabase-admin-time-blocks.sql` 전체를 한 번 실행합니다.
 17. 관리자 아이폰·PC 알림을 사용하려면 `IPHONE-ADMIN-PUSH-SETUP.md`의 순서대로 SQL, Edge Function, Cron을 설정합니다. 시험 알림만 오고 자동 알림이 오지 않으면 `supabase-admin-push-cron.sql`을 다시 실행한 뒤 `supabase-admin-push-cron-check.sql`로 상태를 확인합니다.
-18. `scripts/config.js`의 Supabase URL과 Publishable Key가 현재 프로젝트 값인지 확인합니다.
-19. VS Code에서 `index.html`을 열고 Live Server를 실행합니다.
+18. 일반 시간제 예약의 최소 인원을 2명으로 제한하려면 `supabase-minimum-two-participants.sql` 전체를 한 번 실행합니다. 기존 1인 예약 기록은 유지됩니다.
+19. `scripts/config.js`의 Supabase URL과 Publishable Key가 현재 프로젝트 값인지 확인합니다.
+20. VS Code에서 `index.html`을 열고 Live Server를 실행합니다.
 
 신규 회원은 가입한 이메일로 로그인합니다. 기존 학번 기반 계정도 `profiles.email`에 저장된 이메일로 로그인할 수 있습니다.
 
@@ -54,7 +56,7 @@
 
 ## 승인 진행 방식
 
-1. 사용자가 예약을 신청하면 예약 시간은 즉시 다른 사용자에게 예약 불가로 표시되고, 예약 상태는 `승인 대기`가 됩니다.
+1. 일반 시간제 예약은 예약자를 포함해 최소 2명의 서로 다른 가입 회원을 입력해야 하며, 신청하면 예약 시간은 즉시 다른 사용자에게 예약 불가로 표시되고 예약 상태는 `승인 대기`가 됩니다.
 2. 관리자가 달력의 예약 건을 눌러 예약을 승인하거나 거절합니다. 거절한 예약 시간은 다시 예약할 수 있습니다.
 3. 관리자는 예약 상세화면에서 파일 제출 여부와 관계없이 참여자별 수료증을 승인·반려·승인 취소할 수 있습니다.
 4. 사용자는 승인된 예약의 이용 종료 후 이용확인서를 제출합니다.
