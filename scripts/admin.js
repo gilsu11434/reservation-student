@@ -21,6 +21,15 @@ const reservationDetailDialog = document.getElementById(
 const reservationDetailContent = document.getElementById(
   "reservation-detail-content"
 );
+const adminStatisticsPanel = document.getElementById(
+  "admin-statistics-panel"
+);
+const adminStatisticsSummary = document.getElementById(
+  "admin-statistics-summary"
+);
+const adminStatisticsList = document.getElementById(
+  "admin-statistics-list"
+);
 
 const SEOUL_TIME_ZONE = "Asia/Seoul";
 const WEEKDAY_LABELS = [
@@ -224,12 +233,126 @@ function showMessage(message, isError = false) {
 }
 
 function formatProfessorName(value) {
-  const name = String(value ?? "")
+  const name = normalizeProfessorName(value);
+
+  return name ? `${name} 교수님` : "지도교수 미입력";
+}
+
+function normalizeProfessorName(value) {
+  return String(value ?? "")
     .trim()
     .replace(/\s*교수님\s*$/, "")
+    .replace(/\s+/g, " ")
     .trim();
+}
 
-  return name ? `${name} 교수님` : "-";
+function getReservationStatistics() {
+  const professorGroups = new Map();
+  let reservationCount = 0;
+
+  allReservations
+    .filter((reservation) => reservation.status !== "cancelled")
+    .forEach((reservation) => {
+      const professorName = normalizeProfessorName(
+        reservation.graduation_professor
+      );
+      const professorKey = professorName
+        ? professorName.toLocaleLowerCase("ko-KR")
+        : "__professor_missing__";
+      const requesterName = String(
+        reservation.requester_name ?? ""
+      ).trim() || "이름 미입력";
+      const requesterKey = String(
+        reservation.student_id ||
+        reservation.requester_email ||
+        requesterName
+      ).trim().toLocaleLowerCase("ko-KR");
+
+      if (!professorGroups.has(professorKey)) {
+        professorGroups.set(professorKey, {
+          professorName,
+          requesters: new Map(),
+          reservationCount: 0
+        });
+      }
+
+      const group = professorGroups.get(professorKey);
+      const requester = group.requesters.get(requesterKey) ?? {
+        name: requesterName,
+        count: 0
+      };
+
+      requester.count += 1;
+      group.requesters.set(requesterKey, requester);
+      group.reservationCount += 1;
+      reservationCount += 1;
+    });
+
+  const groups = [...professorGroups.values()]
+    .map((group) => ({
+      ...group,
+      requesters: [...group.requesters.values()].sort(
+        (first, second) =>
+          second.count - first.count ||
+          first.name.localeCompare(second.name, "ko-KR")
+      )
+    }))
+    .sort((first, second) => {
+      if (!first.professorName) {
+        return 1;
+      }
+
+      if (!second.professorName) {
+        return -1;
+      }
+
+      return first.professorName.localeCompare(
+        second.professorName,
+        "ko-KR"
+      );
+    });
+
+  return {
+    groups,
+    reservationCount
+  };
+}
+
+function renderReservationStatistics() {
+  const statistics = getReservationStatistics();
+
+  adminStatisticsPanel.hidden = false;
+  adminStatisticsSummary.textContent =
+    `취소 제외 · 교수님 ${statistics.groups.length}명 · ` +
+    `예약 ${statistics.reservationCount}건`;
+
+  if (statistics.groups.length === 0) {
+    adminStatisticsList.innerHTML = `
+      <p class="admin-statistics-empty">
+        집계할 예약이 없습니다.
+      </p>
+    `;
+    return;
+  }
+
+  adminStatisticsList.innerHTML = statistics.groups
+    .map((group) => `
+      <section class="admin-statistics-group">
+        <div class="admin-statistics-professor">
+          <strong>${escapeHtml(formatProfessorName(group.professorName))}</strong>
+          <span>${group.reservationCount}건</span>
+        </div>
+        <div class="admin-statistics-requesters" role="table" aria-label="${escapeHtml(formatProfessorName(group.professorName))} 예약자별 예약 횟수">
+          ${group.requesters.map((requester) => `
+            <div class="admin-statistics-requester" role="row">
+              <span role="cell">${escapeHtml(requester.name)}</span>
+              <strong role="cell">${requester.count}회</strong>
+            </div>
+          `).join("")}
+        </div>
+      </section>
+    `)
+    .join("");
 }
 
 function getDateParts(value = new Date()) {
@@ -1710,6 +1833,7 @@ async function loadReservations() {
 
   allReservations = reservationResult.data ?? [];
   allTimeBlocks = timeBlockResult.data ?? [];
+  renderReservationStatistics();
   renderCalendar();
   showMessage("");
 }

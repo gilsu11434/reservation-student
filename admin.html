@@ -11,9 +11,9 @@
   <title>관리자 - 창의융합프로젝트실</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/admin-app-icon-180.png">
-  <link rel="stylesheet" href="./styles/style.css?v=20261126-admin-push">
+  <link rel="stylesheet" href="./styles/style.css?v=20261204-admin-statistics">
 </head>
-<body>
+<body class="admin-page">
   <header class="app-header">
     <a class="brand" href="./admin.html" aria-label="관리자 홈">
       <span class="brand-mark" aria-hidden="true">융</span>
@@ -42,6 +42,30 @@
     </div>
 
     <div id="admin-message" class="message" role="status"></div>
+
+    <aside
+      id="admin-statistics-panel"
+      class="card admin-statistics-panel"
+      aria-labelledby="admin-statistics-title"
+      hidden
+    >
+      <header class="admin-statistics-header">
+        <p class="eyebrow">Reservation statistics</p>
+        <h2 id="admin-statistics-title">예약 통계</h2>
+        <p id="admin-statistics-summary" class="muted">
+          예약 통계를 불러오고 있습니다.
+        </p>
+        <div class="admin-statistics-columns" aria-hidden="true">
+          <span>교수님 · 예약자</span>
+          <span>횟수</span>
+        </div>
+      </header>
+      <div
+        id="admin-statistics-list"
+        class="admin-statistics-list"
+        aria-live="polite"
+      ></div>
+    </aside>
 
     <section id="admin-push-panel" class="card admin-push-card" hidden>
       <div class="admin-push-copy">
@@ -133,6 +157,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="./scripts/admin.js?v=20261127-notification-banner-fix"></script>
+  <script type="module" src="./scripts/admin.js?v=20261204-admin-statistics"></script>
 </body>
 </html>
