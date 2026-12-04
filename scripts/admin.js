@@ -136,6 +136,47 @@ calendar.addEventListener("click", (event) => {
   );
 });
 
+adminStatisticsList.addEventListener("click", (event) => {
+  const toggleButton = event.target.closest(
+    "[data-statistics-team-toggle]"
+  );
+
+  if (!toggleButton) {
+    return;
+  }
+
+  const detailsId = toggleButton.getAttribute("aria-controls");
+  const details = detailsId
+    ? document.getElementById(detailsId)
+    : null;
+
+  if (!details) {
+    return;
+  }
+
+  const willExpand =
+    toggleButton.getAttribute("aria-expanded") !== "true";
+  const teamBox = toggleButton.closest(
+    ".admin-statistics-team"
+  );
+  const hint = toggleButton.querySelector(
+    "[data-statistics-team-hint]"
+  );
+
+  toggleButton.setAttribute(
+    "aria-expanded",
+    String(willExpand)
+  );
+  details.hidden = !willExpand;
+  teamBox?.classList.toggle("is-expanded", willExpand);
+
+  if (hint) {
+    hint.textContent = willExpand
+      ? "세부 인원 닫기"
+      : `${toggleButton.dataset.teamMemberCount}명 · 세부 인원 보기`;
+  }
+});
+
 reservationDetailDialog.addEventListener("click", (event) => {
   if (event.target === reservationDetailDialog) {
     closeReservationDetails();
@@ -332,6 +373,11 @@ function getReservationStatistics() {
       const participants = getReservationStatisticsParticipants(
         reservation
       );
+      const requesterKey = getStatisticsParticipantKey({
+        name: reservation.requester_name,
+        studentId: reservation.student_id,
+        email: reservation.requester_email
+      });
       const teamKey = JSON.stringify(
         participants.map((participant) => participant.key).sort()
       );
@@ -347,6 +393,7 @@ function getReservationStatistics() {
       const group = professorGroups.get(professorKey);
       const team = group.teams.get(teamKey) ?? {
         members: new Map(),
+        requesters: new Map(),
         reservationCount: 0
       };
 
@@ -360,6 +407,17 @@ function getReservationStatistics() {
         team.members.set(participant.key, member);
       });
 
+      const requester = team.requesters.get(requesterKey) ?? {
+        key: requesterKey,
+        name: String(reservation.requester_name ?? "").trim() ||
+          participants[0]?.name ||
+          "이름 미입력",
+        count: 0
+      };
+
+      requester.count += 1;
+      team.requesters.set(requesterKey, requester);
+
       team.reservationCount += 1;
       group.teams.set(teamKey, team);
       group.reservationCount += 1;
@@ -370,14 +428,30 @@ function getReservationStatistics() {
     .map((group) => ({
       ...group,
       teams: [...group.teams.values()]
-        .map((team) => ({
-          ...team,
-          members: [...team.members.values()].sort(
-            (first, second) =>
-              second.count - first.count ||
-              first.name.localeCompare(second.name, "ko-KR")
-          )
-        }))
+        .map((team) => {
+          const members = [...team.members.entries()]
+            .map(([key, member]) => ({
+              key,
+              ...member
+            }))
+            .sort(
+              (first, second) =>
+                second.count - first.count ||
+                first.name.localeCompare(second.name, "ko-KR")
+            );
+          const representative = [...team.requesters.values()]
+            .sort(
+              (first, second) =>
+                second.count - first.count ||
+                first.name.localeCompare(second.name, "ko-KR")
+            )[0] ?? members[0];
+
+          return {
+            ...team,
+            members,
+            representativeKey: representative?.key ?? members[0]?.key
+          };
+        })
         .sort((first, second) =>
           second.reservationCount - first.reservationCount ||
           (first.members[0]?.name ?? "").localeCompare(
@@ -425,27 +499,69 @@ function renderReservationStatistics() {
   }
 
   adminStatisticsList.innerHTML = statistics.groups
-    .map((group) => `
+    .map((group, groupIndex) => `
       <section class="admin-statistics-group">
         <div class="admin-statistics-professor">
           <strong>${escapeHtml(formatProfessorName(group.professorName))}</strong>
           <span>${group.reservationCount}건</span>
         </div>
         <div class="admin-statistics-teams" role="table" aria-label="${escapeHtml(formatProfessorName(group.professorName))} 팀별 예약 횟수">
-          ${group.teams.map((team) => `
-            <div
-              class="admin-statistics-team${team.members.length > 1 ? " is-grouped" : ""}"
-              role="rowgroup"
-              aria-label="${team.members.length > 1 ? "같은 예약 팀원" : "예약자"}"
-            >
-              ${team.members.map((member) => `
+          ${group.teams.map((team, teamIndex) => {
+            const representative = team.members.find(
+              (member) => member.key === team.representativeKey
+            ) ?? team.members[0];
+            const detailMembers = team.members.filter(
+              (member) => member.key !== representative?.key
+            );
+            const detailsId =
+              `statistics-team-${groupIndex}-${teamIndex}`;
+
+            if (team.members.length <= 1) {
+              return `
                 <div class="admin-statistics-requester" role="row">
-                  <span role="cell">${escapeHtml(member.name)}</span>
-                  <strong role="cell">${member.count}회</strong>
+                  <span role="cell">${escapeHtml(representative?.name ?? "이름 미입력")}</span>
+                  <strong role="cell">${representative?.count ?? 0}회</strong>
                 </div>
-              `).join("")}
-            </div>
-          `).join("")}
+              `;
+            }
+
+            return `
+              <div
+                class="admin-statistics-team is-grouped"
+                role="rowgroup"
+                aria-label="같은 예약 팀원"
+              >
+                <button
+                  type="button"
+                  class="admin-statistics-team-toggle"
+                  data-statistics-team-toggle
+                  data-team-member-count="${team.members.length}"
+                  aria-expanded="false"
+                  aria-controls="${detailsId}"
+                >
+                  <span class="admin-statistics-requester">
+                    <span>${escapeHtml(representative?.name ?? "이름 미입력")}</span>
+                    <strong>${representative?.count ?? 0}회</strong>
+                  </span>
+                  <small data-statistics-team-hint>
+                    ${team.members.length}명 · 세부 인원 보기
+                  </small>
+                </button>
+                <div
+                  id="${detailsId}"
+                  class="admin-statistics-team-members"
+                  hidden
+                >
+                  ${detailMembers.map((member) => `
+                    <div class="admin-statistics-requester" role="row">
+                      <span role="cell">${escapeHtml(member.name)}</span>
+                      <strong role="cell">${member.count}회</strong>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            `;
+          }).join("")}
         </div>
       </section>
     `)
