@@ -2028,9 +2028,22 @@ input[type="file"]::file-selector-button {
   font-weight: 700;
 }
 
-.admin-statistics-requesters {
+.admin-statistics-teams {
+  display: grid;
+  gap: 7px;
+}
+
+.admin-statistics-team {
   display: grid;
   gap: 4px;
+  min-width: 0;
+}
+
+.admin-statistics-team.is-grouped {
+  padding: 6px 7px;
+  border: 1px dashed #9ca3af;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.46);
 }
 
 .admin-statistics-requester {
