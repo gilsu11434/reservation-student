@@ -402,6 +402,138 @@ function getReservationStatisticsParticipants(reservation) {
   );
 }
 
+function addStatisticsReservationToTeam(team, reservation) {
+  reservation.participants.forEach((participant) => {
+    const member = team.members.get(participant.key) ?? {
+      key: participant.key,
+      name: participant.name,
+      count: 0
+    };
+
+    member.count += 1;
+    team.members.set(participant.key, member);
+    team.memberKeys.add(participant.key);
+  });
+
+  const requester = team.requesters.get(
+    reservation.requesterKey
+  ) ?? {
+    key: reservation.requesterKey,
+    name: reservation.requesterName,
+    count: 0
+  };
+
+  requester.count += 1;
+  team.requesters.set(reservation.requesterKey, requester);
+  team.reservationCount += 1;
+  team.firstReservationAt = Math.min(
+    team.firstReservationAt,
+    reservation.reservationAt
+  );
+}
+
+function mergeStatisticsTeams(target, source) {
+  source.memberKeys.forEach((key) => target.memberKeys.add(key));
+
+  source.members.forEach((sourceMember, key) => {
+    const targetMember = target.members.get(key) ?? {
+      key,
+      name: sourceMember.name,
+      count: 0
+    };
+
+    targetMember.count += sourceMember.count;
+    target.members.set(key, targetMember);
+  });
+
+  source.requesters.forEach((sourceRequester, key) => {
+    const targetRequester = target.requesters.get(key) ?? {
+      key,
+      name: sourceRequester.name,
+      count: 0
+    };
+
+    targetRequester.count += sourceRequester.count;
+    target.requesters.set(key, targetRequester);
+  });
+
+  target.reservationCount += source.reservationCount;
+  target.firstReservationAt = Math.min(
+    target.firstReservationAt,
+    source.firstReservationAt
+  );
+}
+
+function buildProfessorStatisticsTeams(reservations) {
+  const teams = [];
+
+  reservations.forEach((reservation) => {
+    const matchingTeams = teams.filter((team) =>
+      reservation.participants.some((participant) =>
+        team.memberKeys.has(participant.key)
+      )
+    );
+    let targetTeam = matchingTeams[0];
+
+    if (!targetTeam) {
+      targetTeam = {
+        memberKeys: new Set(),
+        members: new Map(),
+        requesters: new Map(),
+        reservationCount: 0,
+        firstReservationAt: Number.POSITIVE_INFINITY
+      };
+      teams.push(targetTeam);
+    }
+
+    matchingTeams.slice(1).forEach((teamToMerge) => {
+      mergeStatisticsTeams(targetTeam, teamToMerge);
+      const teamIndex = teams.indexOf(teamToMerge);
+
+      if (teamIndex >= 0) {
+        teams.splice(teamIndex, 1);
+      }
+    });
+
+    addStatisticsReservationToTeam(targetTeam, reservation);
+  });
+
+  const finalizedTeams = teams
+    .map((team) => {
+      const members = [...team.members.values()].sort(
+        (first, second) =>
+          second.count - first.count ||
+          first.name.localeCompare(second.name, "ko-KR")
+      );
+      const representative = [...team.requesters.values()].sort(
+        (first, second) =>
+          second.count - first.count ||
+          first.name.localeCompare(second.name, "ko-KR")
+      )[0] ?? members[0];
+
+      return {
+        ...team,
+        members,
+        representativeKey: representative?.key ?? members[0]?.key,
+        representativeName:
+          representative?.name ?? members[0]?.name ?? "이름 미입력"
+      };
+    })
+    .sort((first, second) =>
+      first.firstReservationAt - second.firstReservationAt ||
+      first.representativeName.localeCompare(
+        second.representativeName,
+        "ko-KR"
+      )
+    );
+  const showTeamNumbers = finalizedTeams.length > 1;
+
+  return finalizedTeams.map((team, index) => ({
+    ...team,
+    teamNumber: showTeamNumbers ? index + 1 : null
+  }));
+}
+
 function getReservationStatistics() {
   const professorGroups = new Map();
   let reservationCount = 0;
@@ -423,48 +555,30 @@ function getReservationStatistics() {
         studentId: reservation.student_id,
         email: reservation.requester_email
       });
-      const teamKey = JSON.stringify(
-        participants.map((participant) => participant.key).sort()
-      );
+      const reservationAt = new Date(
+        reservation.created_at || reservation.start_at || 0
+      ).getTime();
 
       if (!professorGroups.has(professorKey)) {
         professorGroups.set(professorKey, {
           professorName,
-          teams: new Map(),
+          reservations: [],
           reservationCount: 0
         });
       }
 
       const group = professorGroups.get(professorKey);
-      const team = group.teams.get(teamKey) ?? {
-        members: new Map(),
-        requesters: new Map(),
-        reservationCount: 0
-      };
-
-      participants.forEach((participant) => {
-        const member = team.members.get(participant.key) ?? {
-          name: participant.name,
-          count: 0
-        };
-
-        member.count += 1;
-        team.members.set(participant.key, member);
-      });
-
-      const requester = team.requesters.get(requesterKey) ?? {
-        key: requesterKey,
-        name: String(reservation.requester_name ?? "").trim() ||
+      group.reservations.push({
+        participants,
+        requesterKey,
+        requesterName:
+          String(reservation.requester_name ?? "").trim() ||
           participants[0]?.name ||
           "이름 미입력",
-        count: 0
-      };
-
-      requester.count += 1;
-      team.requesters.set(requesterKey, requester);
-
-      team.reservationCount += 1;
-      group.teams.set(teamKey, team);
+        reservationAt: Number.isFinite(reservationAt)
+          ? reservationAt
+          : 0
+      });
       group.reservationCount += 1;
       reservationCount += 1;
     });
@@ -472,38 +586,7 @@ function getReservationStatistics() {
   const groups = [...professorGroups.values()]
     .map((group) => ({
       ...group,
-      teams: [...group.teams.values()]
-        .map((team) => {
-          const members = [...team.members.entries()]
-            .map(([key, member]) => ({
-              key,
-              ...member
-            }))
-            .sort(
-              (first, second) =>
-                second.count - first.count ||
-                first.name.localeCompare(second.name, "ko-KR")
-            );
-          const representative = [...team.requesters.values()]
-            .sort(
-              (first, second) =>
-                second.count - first.count ||
-                first.name.localeCompare(second.name, "ko-KR")
-            )[0] ?? members[0];
-
-          return {
-            ...team,
-            members,
-            representativeKey: representative?.key ?? members[0]?.key
-          };
-        })
-        .sort((first, second) =>
-          second.reservationCount - first.reservationCount ||
-          (first.members[0]?.name ?? "").localeCompare(
-            second.members[0]?.name ?? "",
-            "ko-KR"
-          )
-        )
+      teams: buildProfessorStatisticsTeams(group.reservations)
     }))
     .sort((first, second) => {
       if (!first.professorName) {
@@ -560,12 +643,20 @@ function renderReservationStatistics() {
             );
             const detailsId =
               `statistics-team-${groupIndex}-${teamIndex}`;
+            const representativeMarkup = `
+              <span class="admin-statistics-team-representative">
+                ${team.teamNumber
+                  ? `<b class="admin-statistics-team-number">팀 ${team.teamNumber}</b>`
+                  : ""}
+                <span>${escapeHtml(representative?.name ?? "이름 미입력")}</span>
+              </span>
+            `;
 
             if (team.members.length <= 1) {
               return `
                 <div class="admin-statistics-requester" role="row">
-                  <span role="cell">${escapeHtml(representative?.name ?? "이름 미입력")}</span>
-                  <strong role="cell">${representative?.count ?? 0}회</strong>
+                  ${representativeMarkup}
+                  <strong role="cell">${team.reservationCount}건</strong>
                 </div>
               `;
             }
@@ -585,8 +676,8 @@ function renderReservationStatistics() {
                   aria-controls="${detailsId}"
                 >
                   <span class="admin-statistics-requester">
-                    <span>${escapeHtml(representative?.name ?? "이름 미입력")}</span>
-                    <strong>${representative?.count ?? 0}회</strong>
+                    ${representativeMarkup}
+                    <strong>${team.reservationCount}건</strong>
                   </span>
                   <small data-statistics-team-hint>
                     ${team.members.length}명 · 세부 인원 보기

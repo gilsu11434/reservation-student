@@ -2127,6 +2127,7 @@ body.statistics-maximized {
   color: var(--text-soft);
   background: transparent;
   text-align: left;
+  justify-content: stretch;
 }
 
 .admin-statistics-team-toggle:hover,
@@ -2157,6 +2158,30 @@ body.statistics-maximized {
 
 .admin-statistics-team-members[hidden] {
   display: none;
+}
+
+.admin-statistics-team-representative {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-statistics-team-representative > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-statistics-team-number {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 999px;
+  color: var(--brand-dark);
+  background: var(--brand-soft);
+  font-size: 9px;
+  line-height: 1.5;
+  white-space: nowrap;
 }
 
 .admin-statistics-requester {
