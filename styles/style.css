@@ -1950,6 +1950,47 @@ input[type="file"]::file-selector-button {
   display: none;
 }
 
+.admin-statistics-backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background: rgba(17, 24, 39, 0.42);
+  backdrop-filter: blur(2px);
+}
+
+.admin-statistics-backdrop[hidden] {
+  display: none;
+}
+
+body.statistics-maximized {
+  overflow: hidden;
+}
+
+.admin-statistics-panel.is-maximized {
+  position: fixed;
+  z-index: 51;
+  top: 18px;
+  right: auto;
+  left: 50%;
+  width: min(900px, calc(100vw - 36px));
+  height: calc(100vh - 36px);
+  max-height: none;
+  margin: 0;
+  transform: translateX(-50%);
+  box-shadow: 0 24px 70px rgba(16, 24, 40, 0.24);
+}
+
+.admin-statistics-panel.is-maximized .admin-statistics-list {
+  display: block;
+  column-count: 2;
+  column-gap: 1px;
+  column-rule: 1px solid var(--border);
+}
+
+.admin-statistics-panel.is-maximized .admin-statistics-group {
+  break-inside: avoid;
+}
+
 .admin-statistics-header {
   flex: 0 0 auto;
   padding: 18px 16px 12px;
@@ -1965,6 +2006,34 @@ input[type="file"]::file-selector-button {
 .admin-statistics-header h2 {
   margin-bottom: 4px;
   font-size: 18px;
+}
+
+.admin-statistics-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admin-statistics-title-row h2 {
+  margin-bottom: 4px;
+}
+
+.admin-statistics-maximize {
+  min-height: 30px;
+  padding: 5px 9px;
+  border-color: var(--border-strong);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.admin-statistics-maximize:hover {
+  border-color: var(--brand);
+  color: var(--brand-dark);
+  background: var(--brand-soft);
 }
 
 .admin-statistics-header > .muted {
@@ -3216,6 +3285,16 @@ input[type="file"]::file-selector-button {
 }
 
 @media (max-width: 700px) {
+  .admin-statistics-panel.is-maximized {
+    top: 10px;
+    width: calc(100vw - 20px);
+    height: calc(100vh - 20px);
+  }
+
+  .admin-statistics-panel.is-maximized .admin-statistics-list {
+    column-count: 1;
+  }
+
   .admin-statistics-list {
     display: block;
   }

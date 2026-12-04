@@ -30,6 +30,12 @@ const adminStatisticsSummary = document.getElementById(
 const adminStatisticsList = document.getElementById(
   "admin-statistics-list"
 );
+const adminStatisticsMaximizeButton = document.getElementById(
+  "admin-statistics-maximize"
+);
+const adminStatisticsBackdrop = document.getElementById(
+  "admin-statistics-backdrop"
+);
 
 const SEOUL_TIME_ZONE = "Asia/Seoul";
 const WEEKDAY_LABELS = [
@@ -121,6 +127,45 @@ document
 document
   .getElementById("reservation-detail-close")
   .addEventListener("click", closeReservationDetails);
+
+function setStatisticsPanelMaximized(maximized) {
+  adminStatisticsPanel.classList.toggle(
+    "is-maximized",
+    maximized
+  );
+  adminStatisticsMaximizeButton.setAttribute(
+    "aria-pressed",
+    String(maximized)
+  );
+  adminStatisticsMaximizeButton.textContent = maximized
+    ? "원래 크기"
+    : "최대화";
+  adminStatisticsBackdrop.hidden = !maximized;
+  document.body.classList.toggle(
+    "statistics-maximized",
+    maximized
+  );
+}
+
+adminStatisticsMaximizeButton.addEventListener("click", () => {
+  setStatisticsPanelMaximized(
+    !adminStatisticsPanel.classList.contains("is-maximized")
+  );
+});
+
+adminStatisticsBackdrop.addEventListener("click", () => {
+  setStatisticsPanelMaximized(false);
+});
+
+document.addEventListener("keydown", (event) => {
+  if (
+    event.key === "Escape" &&
+    adminStatisticsPanel.classList.contains("is-maximized")
+  ) {
+    setStatisticsPanelMaximized(false);
+    adminStatisticsMaximizeButton.focus();
+  }
+});
 
 calendar.addEventListener("click", (event) => {
   const reservationButton = event.target.closest(

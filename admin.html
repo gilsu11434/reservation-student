@@ -11,7 +11,7 @@
   <title>관리자 - 창의융합프로젝트실</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/admin-app-icon-180.png">
-  <link rel="stylesheet" href="./styles/style.css?v=20261204-admin-statistics-team-collapse">
+  <link rel="stylesheet" href="./styles/style.css?v=20261204-admin-statistics-maximize">
 </head>
 <body class="admin-page">
   <header class="app-header">
@@ -43,6 +43,12 @@
 
     <div id="admin-message" class="message" role="status"></div>
 
+    <div
+      id="admin-statistics-backdrop"
+      class="admin-statistics-backdrop"
+      hidden
+    ></div>
+
     <aside
       id="admin-statistics-panel"
       class="card admin-statistics-panel"
@@ -51,7 +57,15 @@
     >
       <header class="admin-statistics-header">
         <p class="eyebrow">Reservation statistics</p>
-        <h2 id="admin-statistics-title">예약 통계</h2>
+        <div class="admin-statistics-title-row">
+          <h2 id="admin-statistics-title">예약 통계</h2>
+          <button
+            id="admin-statistics-maximize"
+            class="admin-statistics-maximize"
+            type="button"
+            aria-pressed="false"
+          >최대화</button>
+        </div>
         <p id="admin-statistics-summary" class="muted">
           예약 통계를 불러오고 있습니다.
         </p>
@@ -157,6 +171,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="./scripts/admin.js?v=20261204-admin-statistics-team-collapse"></script>
+  <script type="module" src="./scripts/admin.js?v=20261204-admin-statistics-maximize"></script>
 </body>
 </html>
